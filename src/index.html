@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+  <title>Glasswing</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app compact">
+  <header id="titlebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
+          <path d="M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4 12 2.5Z" fill="white"/>
+        </svg>
+      </div>
+      <span class="brand-name">Glasswing</span>
+      <span id="statusDot" class="status-dot"></span>
+      <span id="statusText" class="status-text" role="status" aria-live="polite">Idle</span>
+    </div>
+    <div class="header-actions">
+      <button id="btnListen" class="listen-btn" title="Listen to mic + system audio">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+        <span id="listenLabel">Listen</span>
+      </button>
+      <button id="btnScreenQuick" class="icon-btn" title="Ask about screen (Ctrl+Shift+F11)" aria-label="Ask about screen">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 16.5v4"/></svg>
+      </button>
+      <button id="btnLock" class="icon-btn hidden" title="Lock Glasswing now" aria-label="Lock Glasswing">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+      </button>
+      <button id="btnExpand" class="icon-btn" aria-label="Expand or collapse Glasswing" title="Expand / collapse (Ctrl+\)">
+        <svg id="expandIcon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button id="btnHide" class="icon-btn" aria-label="Hide Glasswing" title="Hide (Ctrl+\)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="panel" class="panel hidden">
+    <nav class="tabs">
+      <button class="tab active" data-tab="live">Live</button>
+      <button class="tab" data-tab="notes">Notes</button>
+      <button class="tab" data-tab="history">History</button>
+      <button class="tab" data-tab="settings">Settings</button>
+      <span class="spacer"></span>
+      <select id="modeSelect" class="mode-select" title="Mode">
+        <option value="general">General</option>
+        <option value="meeting">Meeting</option>
+        <option value="sales">Sales</option>
+        <option value="interview">Interview</option>
+        <option value="coding">Coding</option>
+        <option value="support">Support</option>
+      </select>
+    </nav>
+
+    <!-- LIVE -->
+    <section id="tab-live" class="tab-panel active">
+      <div class="card insights-card">
+        <div class="card-head">
+          <span class="card-title"><span class="pulse-dot"></span>Live insights</span>
+          <span id="insightState" class="muted small"></span>
+        </div>
+        <div id="insightsBody" class="insights-body"><span class="muted">Start listening to get real-time suggestions as people speak, or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to ask anything about your screen and conversation.</span></div>
+      </div>
+
+      <div class="actions-row">
+        <button class="chip" data-action="say_next">What should I say?</button>
+        <button class="chip" data-action="answer">Answer</button>
+        <button class="chip" data-action="followup">Follow-ups</button>
+        <button class="chip" data-action="factcheck">Fact-check</button>
+        <button class="chip" data-action="recap">Recap</button>
+      </div>
+
+      <div id="answerCard" class="card answer-card hidden">
+        <div class="card-head">
+          <span id="answerTitle" class="card-title">Answer</span>
+          <div class="card-tools">
+            <span id="answerMeta" class="muted small"></span>
+            <button id="btnCopyAnswer" class="mini-btn" title="Copy answer">Copy</button>
+            <button id="btnClearAnswer" class="mini-btn" title="Dismiss" aria-label="Dismiss answer">✕</button>
+          </div>
+        </div>
+        <div id="answerBody" class="answer-body markdown"></div>
+      </div>
+
+      <div class="transcript-wrap">
+        <div class="card-head">
+          <span class="card-title">Transcript</span>
+          <span id="transcriptMeta" class="muted small">0 lines</span>
+        </div>
+        <div id="transcript" class="transcript">
+          <div class="empty">No transcript yet. Hit <b>Listen</b> to capture your microphone and system audio.</div>
+        </div>
+      </div>
+
+      <div class="ask-row">
+        <button id="btnScreen" class="toggle-btn" aria-pressed="false" title="Include screen OCR text (and a screenshot when a vision model is set) with each question — this screen context is sent to your AI provider">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 16.5v4"/></svg>
+          Screen
+        </button>
+        <input id="askInput" type="text" placeholder="Ask anything about your screen or conversation…" autocomplete="off" spellcheck="false">
+        <button id="btnSend" class="send-btn" title="Send (Ctrl+Enter)" aria-label="Send question">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- NOTES -->
+    <section id="tab-notes" class="tab-panel">
+      <div class="notes-toolbar">
+        <div>
+          <span class="card-title">Session notes</span>
+          <span id="notesMeta" class="muted small"></span>
+        </div>
+        <div class="card-tools">
+          <button id="btnGenNotes" class="chip">Generate notes</button>
+          <button id="btnCopyNotes" class="chip">Copy</button>
+          <button id="btnNewSession" class="chip">New session</button>
+        </div>
+      </div>
+      <div id="notesBody" class="card notes-body markdown">
+        <div class="empty">Stop listening to auto-generate notes — summary, key points, action items and a follow-up email — or click <b>Generate notes</b> any time.</div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="tab-panel">
+      <div id="historyList" class="history-list">
+        <div class="empty">No saved sessions yet.</div>
+      </div>
+      <div id="historyViewer" class="history-viewer hidden">
+        <div class="viewer-head">
+          <button id="btnHistoryBack" class="chip">← Back</button>
+          <span id="historyTitle" class="card-title"></span>
+          <div class="card-tools">
+            <button id="btnHistoryLoad" class="chip">Open in Live</button>
+            <button id="btnHistoryDelete" class="chip danger">Delete</button>
+          </div>
+        </div>
+        <div class="viewer-scroll">
+          <div id="historyNotes" class="markdown"></div>
+          <div id="historyTranscript" class="viewer-transcript"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-scroll">
+        <div class="settings-head">
+          <div>
+            <div class="settings-title">Cloud AI</div>
+            <div id="cloudStorageNote" class="muted small">External cloud APIs only — no subscription, no local Whisper or Ollama. Keys are stored encrypted on this PC using the OS credential store.</div>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Provider preset</span>
+          <select id="setProvider">
+            <option value="groq">Groq — free tier, fastest</option>
+            <option value="gemini">Google Gemini — free tier</option>
+            <option value="openai">OpenAI — paid key</option>
+            <option value="custom">Custom OpenAI-compatible</option>
+          </select>
+        </label>
+        <div id="presetHint" class="hint">
+          Free key at <a href="#" id="presetKeyLink">console.groq.com/keys</a> — no credit card. Groq provides fast chat + Whisper transcription on the same key.
+        </div>
+
+        <div class="field-grid">
+          <label class="field wide"><span>Base URL</span><input id="setBaseUrl" type="text" spellcheck="false"></label>
+          <label class="field wide"><span>API key <em id="keyHint" class="muted"></em></span><input id="setApiKey" type="password" placeholder="Paste key (leave blank to keep saved key)" autocomplete="off"></label>
+          <label class="field"><span>Main model</span><input id="setModel" type="text" list="modelList" spellcheck="false"></label>
+          <label class="field"><span>Fast model <em class="muted">(live insights)</em></span><input id="setFastModel" type="text" list="modelList" spellcheck="false"></label>
+          <label class="field wide"><span>Vision model <em class="muted">(optional — leave blank to use on-screen OCR text)</em></span><input id="setVisionModel" type="text" list="modelList" spellcheck="false"></label>
+        </div>
+        <datalist id="modelList"></datalist>
+        <div class="row">
+          <button id="btnLoadModels" class="chip">Load models</button>
+          <button id="btnTestConnection" class="chip">Test connection</button>
+          <span id="connectionStatus" class="muted small"></span>
+        </div>
+
+        <div class="divider"></div>
+        <div class="settings-title">Speech to text</div>
+        <div class="field-grid">
+          <div class="field"><span>Mode</span><div class="static-value">Cloud Whisper — external only</div></div>
+          <label class="field"><span>STT model</span><input id="setSttModel" type="text" spellcheck="false"></label>
+          <label class="field wide"><span>STT base URL</span><input id="setSttBaseUrl" type="text" placeholder="https://api.groq.com/openai/v1" spellcheck="false"></label>
+          <label class="field wide"><span>STT API key <em id="sttKeyHint" class="muted"></em></span><input id="setSttKey" type="password" placeholder="Blank = use main key when same host" autocomplete="off"></label>
+        </div>
+        <div id="sttStatusText" class="hint"></div>
+
+        <div class="divider"></div>
+        <div class="settings-title">Behavior</div>
+        <div class="field-grid">
+          <label class="field"><span>Conversation language</span><input id="setLang" type="text" placeholder="en" spellcheck="false"></label>
+          <label class="field"><span>Output language</span><input id="setOutputLang" type="text" placeholder="English"></label>
+          <label class="field wide"><span>Standing instruction <em class="muted">(always applied)</em></span>
+            <textarea id="setCustomInstruction" rows="2" placeholder="e.g. I'm Alex, a cloud/automation engineer. Keep answers technical and concise."></textarea>
+          </label>
+        </div>
+        <div class="toggles">
+          <label class="toggle"><input id="setInvisibility" type="checkbox"><span id="invisLabel">Hide from screen sharing and screen capture (where supported)</span></label>
+          <label class="toggle"><input id="setHideTaskbar" type="checkbox"><span>Hide from taskbar (tray icon only)</span></label>
+          <label class="toggle"><input id="setAutoInsights" type="checkbox"><span>Auto live insights while listening</span></label>
+          <label class="toggle"><input id="setMic" type="checkbox"><span>Capture microphone (You)</span></label>
+          <label class="toggle"><input id="setSystem" type="checkbox"><span>Capture system audio (Them)</span></label>
+          <label class="toggle"><input id="setBackgroundListen" type="checkbox"><span>Keep listening while hidden (tray icon turns red)</span></label>
+          <label class="toggle"><input id="setGlobalShortcuts" type="checkbox"><span>Enable global shortcuts (Ctrl+Shift+F8–F12)</span></label>
+        </div>
+
+        <div class="divider"></div>
+        <div class="settings-title">Privacy &amp; security</div>
+        <div class="field-grid">
+          <label class="field"><span>Keep saved sessions</span>
+            <select id="setRetention">
+              <option value="0">Forever (encrypted)</option>
+              <option value="1">1 day</option>
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </label>
+          <div class="field"><span>Data storage</span><div id="storageValue" class="static-value">Encrypted with the OS credential store</div></div>
+        </div>
+        <div class="toggles">
+          <label class="toggle"><input id="setClearOnExit" type="checkbox"><span>Clear saved sessions when Glasswing quits</span></label>
+          <label class="toggle"><input id="setTrayEnabled" type="checkbox"><span>Show tray icon</span></label>
+          <label class="toggle"><input id="setLockOnStart" type="checkbox"><span>Require PIN when Glasswing starts</span></label>
+          <label class="toggle"><input id="setLockOnHide" type="checkbox"><span>Lock when Glasswing is hidden</span></label>
+        </div>
+        <div class="pin-box">
+          <div class="field-grid">
+            <label class="field"><span>Current PIN</span><input id="setCurrentPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+            <label class="field"><span>New PIN <em class="muted">(4–8 digits)</em></span><input id="setNewPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+          </div>
+          <div class="row">
+            <button id="btnSavePin" class="chip">Set / change PIN</button>
+            <button id="btnRemovePin" class="chip">Remove PIN</button>
+            <span id="pinStatus" class="muted small"></span>
+          </div>
+          <div class="hint">PIN locks the Glasswing UI on this PC. It is a privacy curtain, not a security boundary against software running as your user, and it does not hide Glasswing from other software or encrypt network traffic.</div>
+        </div>
+
+        <div class="row settings-save-row">
+          <button id="btnSaveSettings" class="primary-btn">Save settings</button>
+          <span id="saveStatus" class="muted small"></span>
+        </div>
+        <div class="divider"></div>
+        <div class="shortcuts">
+          <div class="settings-title">Global shortcuts (when enabled)</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F9</kbd> ask anything</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F10</kbd> answer the last question</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F11</kbd> ask about screen</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F12</kbd> show / hide</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F8</kbd> panic hide (hide, stop listening, clear answer)</div>
+          <div class="settings-title">When Glasswing is focused</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Enter</kbd> send / ask anything</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> answer the last question</div>
+          <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> ask about screen</div>
+          <div><kbd>Ctrl</kbd>+<kbd>\</kbd> hide</div>
+          <div><kbd>Ctrl</kbd>+<kbd>R</kbd> clear session context</div>
+        </div>
+        <div class="settings-foot">
+          <span id="appVersion" class="muted small"></span>
+          <button id="btnQuit" class="chip danger">Quit Glasswing</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="consentScreen" class="consent-screen hidden" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="lock-logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4 12 2.5Z" fill="white"/></svg>
+    </div>
+    <div id="consentTitle" class="lock-title">Before you start</div>
+    <div class="lock-sub">Glasswing can see your screen and hear your surroundings when you ask it to.</div>
+    <div class="consent-body">
+      <ul>
+        <li><b>Microphone and system audio</b> are captured only while <b>Listen</b> is on (until you press Stop, hide with listening stopped, or use panic hide). System audio may not trigger your OS microphone indicator.</li>
+        <li><b>Screen context</b> is off by default. It is captured only when you press a screen action or enable the Screen toggle. OCR runs locally; OCR text and (when a vision model is set) a downscaled screenshot are sent to your configured AI provider.</li>
+        <li><b>Cloud processing:</b> transcripts, audio clips, questions, OCR text and screenshots leave this PC and go to the provider you configure, subject to that provider's terms and privacy policy.</li>
+        <li><b>Your responsibility:</b> recording and privacy laws vary. You must have the consent and legal right to capture participants, meetings, calls and screens. Glasswing is not for proctored exams, workplace surveillance evasion, or any use that violates law, policy or platform rules.</li>
+        <li><b>At rest:</b> settings and sessions stay on this PC and are encrypted with your OS keyring when available. If no keyring is present, Settings shows a warning.</li>
+      </ul>
+      <label class="consent-check"><input id="consentCheck" type="checkbox"> <span>I understand and will only use Glasswing where I have the consent and permission required.</span></label>
+    </div>
+    <div class="row consent-actions">
+      <button id="btnConsentAccept" class="primary-btn" disabled>Continue to Glasswing</button>
+      <button id="btnConsentQuit" class="chip">Quit</button>
+    </div>
+  </div>
+
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 2.5 14.6 9.4 21.5 12 14.6 14.6 12 21.5 9.4 14.6 2.5 12 9.4 9.4 12 2.5Z" fill="white"/></svg>
+    </div>
+    <div class="lock-title">Glasswing is locked</div>
+    <div class="lock-sub">Enter your PIN to continue</div>
+    <div class="lock-row">
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" autocomplete="off">
+      <button id="btnUnlock" class="primary-btn">Unlock</button>
+    </div>
+    <div id="lockError" class="lock-error"></div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="../node_modules/marked/marked.min.js"></script>
+<script src="../node_modules/dompurify/dist/purify.min.js"></script>
+<script src="audio.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "glasswing",
+  "productName": "Glasswing",
+  "version": "1.2.2",
+  "description": "A private, subscription-free real-time AI copilot overlay for Windows and Linux",
+  "homepage": "https://github.com/Ridgepost-Labs/glasswing",
+  "desktopName": "com.glasswing.app",
+  "main": "main.js",
+  "private": true,
+  "author": "Ridgepost Labs",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "package:win": "electron-packager . Glasswing --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --no-asar --icon=assets/icon.ico --ignore=\"^/(test|docs|dist|\\.git|\\.github|packaging|scripts)\"",
+    "package:linux": "electron-packager . Glasswing --platform=linux --arch=x64 --out=dist --overwrite --prune=true --no-asar --icon=assets/icon.png --ignore=\"^/(test|docs|dist|\\.git|\\.github|packaging|scripts)\"",
+    "package:linux:deb": "node scripts/build-deb.mjs"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.5",
+    "marked": "^15.0.12",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  },
+  "optionalDependencies": {
+    "electron-installer-debian": "^4.0.0"
+  }
+}

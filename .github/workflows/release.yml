@@ -1,0 +1,129 @@
+name: Build release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package Windows app
+        run: npm run package:win
+
+      - name: Create zip
+        shell: pwsh
+        run: Compress-Archive -Path dist/Glasswing-win32-x64 -DestinationPath "dist/Glasswing-$env:RELEASE_TAG-win32-x64.zip"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-build
+          path: dist/Glasswing-${{ github.ref_name }}-win32-x64.zip
+          if-no-files-found: error
+
+  build-linux:
+    runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Linux runtime libraries for tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libasound2 libgbm1 libsecret-1-0 libxss1 libxtst6 libatspi2.0-0 libnotify4 xdg-utils
+
+      - name: Package Linux app
+        run: npm run package:linux
+
+      - name: Build .deb package
+        run: npm run package:linux:deb
+
+      - name: Verify .deb installation
+        run: |
+          sudo apt-get install -y ./dist/Glasswing-v*-linux-amd64.deb
+          test -x /usr/lib/com.glasswing.app/Glasswing
+          test -L /usr/bin/glasswing
+          test -f /usr/share/applications/com.glasswing.app.desktop
+          test -u /usr/lib/com.glasswing.app/chrome-sandbox
+          sudo apt-get remove -y com.glasswing.app
+
+      - name: Add Linux installer files
+        run: |
+          cp packaging/linux/README-LINUX.txt packaging/linux/install-linux.sh dist/Glasswing-linux-x64/
+          chmod +x dist/Glasswing-linux-x64/install-linux.sh dist/Glasswing-linux-x64/Glasswing
+
+      - name: Smoke test Linux build
+        run: bash scripts/linux-smoke.sh
+
+      - name: Create tar.gz
+        run: tar -C dist -czf "dist/Glasswing-${RELEASE_TAG}-linux-x64.tar.gz" Glasswing-linux-x64
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-build
+          path: |
+            dist/Glasswing-${{ github.ref_name }}-linux-x64.tar.gz
+            dist/Glasswing-v*-linux-amd64.deb
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create SHA256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: release-assets/*
+          generate_release_notes: false
+          body_path: .github/release-notes.md
+          draft: true
